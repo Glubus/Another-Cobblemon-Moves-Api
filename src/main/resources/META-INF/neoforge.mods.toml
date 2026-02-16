@@ -6,7 +6,7 @@ logoFile = "cobblemon.png"
 
 [[mods]]
 modId = "cobblemon_moves_api"
-version = "1.0.0"
+version = "0.0.1"
 displayName = "Another Cobblemon Moves Api [ACMA]"
 authors = "Osef"
 description = '''
