@@ -1,31 +1,31 @@
 plugins {
-    id("java-library")
-    id("net.neoforged.moddev")
-    kotlin("jvm")
+    id("fabric-loom") version "1.7.4"
+    kotlin("jvm") version "2.0.21"
 }
 
-val minecraftVersion: String by project
-val neoforgeVersion: String by project
-val cobblemonVersion: String by project
-val kotlinForForgeVersion: String by project
-val modId: String = "cobblemon_moves_api"
+val minecraftVersion = "1.21.1"
+val fabricLoaderVersion = "0.16.9"
+val fabricApiVersion = "0.110.0+1.21.1"
+val fabricKotlinVersion = "1.12.3+kotlin.2.0.21"
+val cobblemonVersion = "1.6.1"
+val modId = "cobblemon_moves_api"
 
 group = "net.osef"
 version = "1.0.0"
 
-neoForge {
-    version = neoforgeVersion
-
-    mods {
-        create(modId) {
-            sourceSet(sourceSets.main.get())
-        }
-    }
+repositories {
+    maven("https://maven.fabricmc.net/")
+    maven("https://dl.cobblemon.com/maven")
+    mavenCentral()
 }
 
 dependencies {
-    implementation("thedarkcolour:kotlinforforge-neoforge:$kotlinForForgeVersion")
-    implementation("com.cobblemon:neoforge:$cobblemonVersion+1.21.1-SNAPSHOT")
+    minecraft("com.mojang:minecraft:$minecraftVersion")
+    mappings(loom.officialMojangMappings())
+    modImplementation("net.fabricmc:fabric-loader:$fabricLoaderVersion")
+    modImplementation("net.fabricmc.fabric-api:fabric-api:$fabricApiVersion")
+    modImplementation("net.fabricmc:fabric-language-kotlin:$fabricKotlinVersion")
+    modImplementation("com.cobblemon:fabric:${cobblemonVersion}+1.21.1-SNAPSHOT")
 }
 
 kotlin {

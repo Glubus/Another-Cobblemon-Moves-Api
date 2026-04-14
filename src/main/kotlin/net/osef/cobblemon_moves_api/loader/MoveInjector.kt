@@ -6,10 +6,10 @@ import com.cobblemon.mod.common.api.pokemon.PokemonSpecies
 import com.cobblemon.mod.common.api.pokemon.moves.Learnset
 import com.google.gson.Gson
 import com.google.gson.JsonObject
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.MinecraftServer
 import net.minecraft.server.packs.resources.ResourceManager
-import net.neoforged.bus.api.SubscribeEvent
-import net.neoforged.neoforge.event.server.ServerStartedEvent
 import java.io.InputStreamReader
 import java.lang.reflect.Field
 import java.util.ArrayList
@@ -20,7 +20,7 @@ import org.apache.logging.log4j.Logger
 object MoveInjector {
     private val LOGGER: Logger = LogManager.getLogger("CobblemonMovesApi")
     private val gson = Gson()
-    
+
     // Cache reflection fields
     private val tmMovesField by lazy { getField("tmMoves") }
     private val tutorMovesField by lazy { getField("tutorMoves") }
@@ -29,13 +29,12 @@ object MoveInjector {
     private val levelUpMovesField by lazy { getField("levelUpMoves") }
 
     fun register() {
-         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.register(this)
+        ServerLifecycleEvents.SERVER_STARTED.register { server -> onServerStarted(server) }
     }
 
-    @SubscribeEvent
-    fun onServerStarted(event: ServerStartedEvent) {
+    private fun onServerStarted(server: MinecraftServer) {
         LOGGER.info("ACMA: Server started, processing moves...")
-        processResources(event.server.resourceManager)
+        processResources(server.resourceManager)
     }
 
     private fun getField(name: String): Field {
@@ -48,7 +47,7 @@ object MoveInjector {
         val resources = resourceManager.listResources("moves_additions") { loc ->
             loc.path.endsWith(".json")
         }
-        
+
         resources.forEach { (loc, res) ->
             try {
                 res.open().use { stream ->
@@ -66,7 +65,7 @@ object MoveInjector {
         val json = gson.fromJson(reader, JsonObject::class.java)
         val targetName = json.get("target").asString
         val movesArray = json.getAsJsonArray("moves")
-        
+
         val species = PokemonSpecies.getByIdentifier(ResourceLocation.parse(targetName))
         if (species == null) {
             LOGGER.error("Species $targetName not found for $location")
@@ -91,25 +90,25 @@ object MoveInjector {
         if (eggs.isNotEmpty()) injectList(learnset, eggMovesField, eggs)
         if (legacies.isNotEmpty()) injectList(learnset, legacyMovesField, legacies)
         if (levelUps.isNotEmpty()) injectLevelUp(learnset, levelUps)
-        
+
         LOGGER.info("Injected moves for $name")
     }
 
-    private fun categorizeMove(entry: String, tms: MutableList<MoveTemplate>, 
+    private fun categorizeMove(entry: String, tms: MutableList<MoveTemplate>,
                               tutors: MutableList<MoveTemplate>, eggs: MutableList<MoveTemplate>,
                               legacies: MutableList<MoveTemplate>, levelUps: MutableMap<Int, MutableList<MoveTemplate>>) {
         val parts = entry.split(":")
         if (parts.size != 2) return
-        
+
         val move = Moves.getByName(parts[1]) ?: return
-        
+
         when (parts[0]) {
             "tm" -> tms.add(move)
             "tutor" -> tutors.add(move)
             "egg" -> eggs.add(move)
             "legacy" -> legacies.add(move)
-            else -> parts[0].toIntOrNull()?.let { 
-                levelUps.computeIfAbsent(it) { ArrayList() }.add(move) 
+            else -> parts[0].toIntOrNull()?.let {
+                levelUps.computeIfAbsent(it) { ArrayList() }.add(move)
             }
         }
     }
@@ -118,11 +117,11 @@ object MoveInjector {
         try {
             val original = field.get(learnset) as? List<*> ?: emptyList<Any>()
             val mutable = ArrayList<MoveTemplate>()
-            
+
             original.filterIsInstance<MoveTemplate>().forEach { mutable.add(it) }
-            
+
             newMoves.forEach { if (!mutable.contains(it)) mutable.add(it) }
-            
+
             field.set(learnset, mutable)
         } catch (e: Exception) {
             LOGGER.error("Failed to inject list", e)
@@ -134,18 +133,16 @@ object MoveInjector {
             val original = levelUpMovesField.get(learnset) as? Map<*, *> ?: emptyMap<Any, Any>()
             val mutable = HashMap<Int, MutableList<MoveTemplate>>()
 
-            // Deep copy existing map
             original.forEach { (k, v) ->
                 if (k is Int && v is List<*>) {
                     mutable[k] = ArrayList(v.filterIsInstance<MoveTemplate>())
                 }
             }
 
-            // Add new moves logic
-            newMoves.forEach { (level, moves) -> 
+            newMoves.forEach { (level, moves) ->
                 moves.forEach { move -> addLevelUpMove(mutable, level, move) }
             }
-            
+
             levelUpMovesField.set(learnset, mutable)
         } catch (e: Exception) {
             LOGGER.error("Failed to inject level up", e)
@@ -154,13 +151,11 @@ object MoveInjector {
 
     private fun addLevelUpMove(map: MutableMap<Int, MutableList<MoveTemplate>>, level: Int, move: MoveTemplate) {
         val existingLevels = map.entries.filter { it.value.contains(move) }.map { it.key }
-        
+
         val targetLevel = (existingLevels + level).minOrNull() ?: level
-        
-        // Remove from higher levels
+
         existingLevels.filter { it > targetLevel }.forEach { map[it]?.remove(move) }
-        
-        // Add to target level
+
         map.computeIfAbsent(targetLevel) { ArrayList() }.apply {
             if (!contains(move)) add(move)
         }

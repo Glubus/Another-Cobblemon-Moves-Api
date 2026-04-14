@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "cobblemon_moves_api",
+  "version": "1.0.0",
+  "name": "Another Cobblemon Moves Api [ACMA]",
+  "description": "API to manually merge moves into Cobblemon Species.",
+  "authors": ["Osef"],
+  "license": "All Rights Reserved",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["net.osef.cobblemon_moves_api.CobblemonMovesApi"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21",
+    "fabric-language-kotlin": "*",
+    "cobblemon": ">=1.5"
+  }
+}
